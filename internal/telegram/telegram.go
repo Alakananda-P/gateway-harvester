@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -24,7 +25,10 @@ const apiBase = "https://api.telegram.org/bot"
 
 // Client is a thin Bot API transport.
 type Client struct {
-	token  string
+	token string
+	mu    sync.Mutex
+	// chatID is the destination for live keys. It is settable so the bot can
+	// adopt the chat that claims a fresh deploy.
 	chatID string
 	http   *http.Client
 }
@@ -39,15 +43,37 @@ func New(token, chatID string) *Client {
 	}
 }
 
-func (c *Client) Enabled() bool { return c.token != "" && c.chatID != "" }
+// Enabled reports whether the bot can send at all. A chat id is not required:
+// the bot claims one on the first inbound message.
+func (c *Client) Enabled() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.token != ""
+}
 
-func (c *Client) ChatID() string { return c.chatID }
+func (c *Client) ChatID() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.chatID
+}
+
+// SetChatID points live-key delivery at a chat.
+func (c *Client) SetChatID(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.chatID = id
+}
 
 func (c *Client) endpoint(method string) string { return apiBase + c.token + "/" + method }
 
-// Send posts a message to the configured chat.
+// Send posts a message to the configured chat. It is a no-op until a chat has
+// been claimed, so a fresh deploy does not fail its startup send.
 func (c *Client) Send(ctx context.Context, text string) error {
-	return c.sendTo(ctx, c.chatID, text)
+	chat := c.ChatID()
+	if chat == "" || chat == "PENDING" || chat == "0" {
+		return nil
+	}
+	return c.sendTo(ctx, chat, text)
 }
 
 func (c *Client) sendTo(ctx context.Context, chatID, text string) error {
@@ -168,6 +194,13 @@ type Bot struct {
 	// a map rather than a switch means a new command is one entry in main.go.
 	cmds map[string]func() string
 	gh   *http.Client
+
+	// owner is the only chat allowed to feed tokens. It starts as whatever
+	// TELEGRAM_CHAT_ID holds, and while that is unset the first chat to write
+	// claims it and the id is logged, so a fresh deploy can be claimed without
+	// racing the long poll.
+	mu    sync.Mutex
+	owner string
 }
 
 // NewBot wires the bot. cmds is consulted for anything that is not a pasted
@@ -177,11 +210,28 @@ func NewBot(c *Client, sink TokenSink, cmds map[string]func() string) *Bot {
 		cmds = map[string]func() string{}
 	}
 	return &Bot{
-		c:    c,
-		sink: sink,
-		cmds: cmds,
-		gh:   &http.Client{Timeout: 20 * time.Second},
+		c:     c,
+		sink:  sink,
+		cmds:  cmds,
+		gh:    &http.Client{Timeout: 20 * time.Second},
+		owner: c.ChatID(),
 	}
+}
+
+// accepts reports whether a chat may talk to the bot, claiming ownership on the
+// first message when no chat is configured yet.
+func (b *Bot) accepts(chat string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.owner != "" && b.owner != "PENDING" && b.owner != "0" {
+		return chat == b.owner
+	}
+	b.owner = chat
+	// Point live-key delivery at the claiming chat too, so the harvester can
+	// push keys without a restart.
+	b.c.SetChatID(chat)
+	fmt.Printf("[telegram] owner claimed: TELEGRAM_CHAT_ID=%s\n", chat)
+	return true
 }
 
 // Run polls until the context is cancelled.
@@ -220,10 +270,10 @@ func (b *Bot) Run(ctx context.Context) error {
 }
 
 func (b *Bot) handle(ctx context.Context, u Update) {
-	// Only the configured chat may feed tokens to the pool. Without this
-	// anyone who finds the bot could inject tokens.
+	// Only the owning chat may feed tokens to the pool. Without this anyone
+	// who finds the bot could inject tokens.
 	chat := strconv.FormatInt(u.Message.Chat.ID, 10)
-	if chat != b.c.ChatID() {
+	if !b.accepts(chat) {
 		return
 	}
 	text := strings.TrimSpace(u.Message.Text)
