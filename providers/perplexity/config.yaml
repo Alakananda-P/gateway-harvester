@@ -1,0 +1,129 @@
+name: perplexity
+display_name: Perplexity
+
+patterns:
+  # pplx- prefix, 48 alphanumerics in every key observed.
+  - regex: '\bpplx-[A-Za-z0-9]{40,56}\b'
+
+context_keywords:
+  - perplexity
+  - perplexity_api_key
+  - PERPLEXITY_API_KEY
+  - api.perplexity.ai
+  - pplx-
+  - sonar
+  - perplexityai
+
+search:
+  anchors:
+    - '"PERPLEXITY_API_KEY"'
+    - '"perplexity_api_key"'
+    - '"PERPLEXITY_KEY"'
+    - '"PERPLEXITY_TOKEN"'
+    - '"PERPLEXITY_API_TOKEN"'
+    - '"pplx-"'
+    - '"api.perplexity.ai"'
+    - '"perplexity.ai"'
+    - '"perplexity" "api_key"'
+    - '"perplexity" "pplx-"'
+    - '"PerplexityClient"'
+    - '"perplexity" "Bearer"'
+    - '"sonar" "pplx-"'
+    - '"perplexityai"'
+    - '"PERPLEXITY_SECRET"'
+    - '"perplexity" "Authorization"'
+  extensions:
+    - env
+    - py
+    - js
+    - ts
+    - jsx
+    - tsx
+    - json
+    - yaml
+    - yml
+    - txt
+    - cfg
+    - conf
+    - ini
+    - sh
+    - ps1
+    - rb
+    - go
+    - java
+    - php
+    - sql
+    - xml
+    - properties
+    - toml
+    - gradle
+    - csv
+    - mjs
+    - cjs
+    - rs
+    - dart
+    - kt
+    - swift
+    - cs
+  filenames:
+    - .env
+    - .env.local
+    - .env.production
+    - .env.development
+    - .env.test
+    - .env.staging
+    - secrets.env
+    - secrets.yaml
+    - secrets.json
+    - secrets.toml
+    - config.json
+    - config.py
+    - config.yaml
+    - config.yml
+    - credentials.json
+    - credentials.py
+    - docker-compose.yml
+    - settings.json
+    - settings.py
+    - application.properties
+    - keys.json
+    - keys.env
+  paths:
+    - config/
+    - secrets/
+    - credentials/
+    - .github/workflows/
+    - scripts/
+    - src/
+    - backend/
+    - deploy/
+  size_shards:
+    - "size:<150"
+    - "size:150..400"
+    - "size:400..800"
+    - "size:800..1500"
+    - "size:1500..3000"
+    - "size:3000..5000"
+  extra:
+    - '"pplx-" extension:env'
+    - '"pplx-" filename:.env'
+  max_pages: 10
+
+  # Required. GitHub's filename: is a substring match and NOT filters content
+  # only, so without this every .env.local.example and .env_sample comes back
+  # as a hit.
+  exclude_path_regex: '(?i)(example|template|sample|draft|dist|mock|placeholder|fixture|node_modules|vendor|\.bak$|\.orig$|\.md$)'
+
+scrape:
+  max_file_size: 500000
+
+vault:
+  live: binbox/loot/perplexity_live.txt
+  dead: binbox/loot/perplexity_dead.txt
+  no_credits: binbox/loot/perplexity_nocredits.txt
+  url_cache: binbox/loot/.perplexity_scraped_urls.txt
+
+concurrency:
+  search: 12
+  scrape: 24
+  verify: 8

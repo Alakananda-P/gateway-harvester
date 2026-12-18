@@ -1,0 +1,148 @@
+name: elevenlabs
+display_name: ElevenLabs
+
+patterns:
+  # Primary format: sk_ + 48 hex
+  - regex: '\bsk_[0-9a-fA-F]{48}\b'
+  # Legacy 32-hex keys have no prefix, so they only count inside a file that
+  # actually mentions ElevenLabs.
+  - regex: '\b[0-9a-fA-F]{32}\b'
+    require_context: true
+
+context_keywords:
+  - elevenlabs
+  - eleven_labs
+  - 11labs
+  - xi_api_key
+  - xi-api-key
+  - eleven_labs_api_key
+  - elevenlabs_api_key
+  - ELEVENLABS_KEY
+  - voice_id
+  - elevenlabs_voice_id
+  - text-to-speech
+  - api.elevenlabs.io
+
+search:
+  anchors:
+    - '"xi-api-key"'
+    - '"XI_API_KEY"'
+    - '"ELEVEN_LABS_API_KEY"'
+    - '"ELEVENLABS_API_KEY"'
+    - '"ELEVENLABS_KEY"'
+    - '"elevenlabs_api_key"'
+    - '"eleven_labs_api_key"'
+    - '"11labs_api_key"'
+    - '"api.elevenlabs.io"'
+    - '"elevenlabs.set_api_key"'
+    - '"ElevenLabs(api_key="'
+    - '"ElevenLabsClient"'
+    - '"elevenlabs" "sk_"'
+    - '"xi_api_key" "sk_"'
+    - '"xi-api-key" "sk_"'
+    - '"v1/text-to-speech"'
+    - '"v1/voices"'
+    - '"elevenlabs_voice_id"'
+    - '"ELEVEN_VOICE_ID"'
+    - '"ELEVENLABS_SECRET"'
+    - '"ELEVENLABS_API_TOKEN"'
+    - '"ELEVEN_API_KEY"'
+    - '"ELEVEN_LABS_TOKEN"'
+    - '"11labs_key"'
+    - '"elevenlabs_client"'
+    - '"ELEVENLABS_MODEL_ID"'
+  extensions:
+    - env
+    - py
+    - js
+    - ts
+    - jsx
+    - tsx
+    - json
+    - yaml
+    - yml
+    - txt
+    - cfg
+    - conf
+    - ini
+    - sh
+    - ps1
+    - rb
+    - go
+    - java
+    - php
+    - sql
+    - xml
+    - properties
+    - toml
+    - gradle
+    - csv
+    - mjs
+    - cjs
+    - rs
+    - dart
+    - kt
+    - swift
+    - cs
+  filenames:
+    - .env
+    - .env.local
+    - .env.production
+    - .env.development
+    - .env.test
+    - .env.staging
+    - secrets.env
+    - secrets.yaml
+    - secrets.json
+    - secrets.toml
+    - config.json
+    - config.py
+    - config.yaml
+    - config.yml
+    - credentials.json
+    - credentials.py
+    - docker-compose.yml
+    - settings.json
+    - settings.py
+    - application.properties
+    - keys.json
+    - keys.env
+  paths:
+    - config/
+    - secrets/
+    - credentials/
+    - .github/workflows/
+    - scripts/
+    - src/
+    - backend/
+    - deploy/
+  size_shards:
+    - "size:<150"
+    - "size:150..400"
+    - "size:400..800"
+    - "size:800..1500"
+    - "size:1500..3000"
+    - "size:3000..5000"
+  extra:
+    - '"sk_" "voice_id"'
+    - '"sk_" "elevenlabs" extension:env'
+  max_pages: 10
+
+  # Required. GitHub's filename: is a substring match and NOT filters content
+  # only, so without this every .env.local.example and .env_sample comes back
+  # as a hit.
+  exclude_path_regex: '(?i)(example|template|sample|draft|dist|mock|placeholder|fixture|node_modules|vendor|\.bak$|\.orig$|\.md$)'
+
+scrape:
+  max_file_size: 500000
+
+vault:
+  live: binbox/loot/11lab-paid.txt
+  dead: binbox/loot/11lab_dead.txt
+  no_credits: binbox/loot/11lab_nocredits.txt
+  url_cache: binbox/loot/.11lab_scraped_urls.txt
+
+concurrency:
+  search: 12
+  scrape: 24
+  verify: 10

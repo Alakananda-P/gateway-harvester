@@ -1,0 +1,17 @@
+services:
+  - type: worker
+    name: gateway-harvester
+    runtime: docker
+    plan: standard        # 1 CPU / 2 GB
+    dockerfilePath: ./Dockerfile
+    envVars:
+      # Comma separated pool. Tokens added through the Telegram bot live in the
+      # running process only, so add them here to survive a redeploy.
+      - key: GITHUB_TOKENS
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: HARVESTER_ROOT
+        value: /data

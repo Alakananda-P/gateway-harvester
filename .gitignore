@@ -1,0 +1,18 @@
+# Local artifacts
+bin/
+*.exe
+vendor/
+
+# Runtime secrets and harvested data. Never commit these: the token file holds
+# real GitHub credentials and the loot files hold harvested API keys.
+*.env
+*.env.bak
+.env
+data/
+binbox/
+loot/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+__pycache__/

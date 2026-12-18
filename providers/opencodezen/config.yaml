@@ -1,0 +1,91 @@
+name: opencodezen
+display_name: OpenCode Zen
+
+patterns:
+  # oc_sk_ + 12 hex + _ + 32 alnum
+  - regex: '\boc_sk_[0-9a-f]{12}_[A-Za-z0-9]{32}\b'
+
+context_keywords:
+  - opencode
+  - opencode.ai
+  - opencode.ai/zen
+  - OPENCODE_ZEN
+  - OPENCODE_API_KEY
+  - opencode_zen_api_key
+  - oc_sk_
+
+search:
+  anchors:
+    - '"opencode.ai/zen"'
+    - '"OPENCODE_ZEN"'
+    - '"OPENCODE_API_KEY"'
+    - '"opencode_zen_api_key"'
+    - '"opencode.ai"'
+    - '"oc_sk_"'
+    - '"opencode" "zen"'
+    - '"opencode-zen"'
+  extensions:
+    - env
+    - py
+    - js
+    - ts
+    - jsx
+    - tsx
+    - json
+    - yaml
+    - yml
+    - txt
+    - toml
+    - sh
+    - mjs
+    - cjs
+    - go
+    - rb
+    - php
+    - java
+  filenames:
+    - .env
+    - .env.local
+    - .env.production
+    - .env.development
+    - .env.test
+    - secrets.env
+    - config.json
+    - config.py
+    - config.yaml
+    - config.yml
+    - keys.json
+    - keys.env
+    - settings.json
+    - credentials.json
+    - opencode.json
+  paths:
+    - config/
+    - secrets/
+    - credentials/
+    - scripts/
+    - src/
+    - backend/
+  size_shards:
+    - "size:<150"
+    - "size:150..400"
+    - "size:400..800"
+    - "size:800..1500"
+    - "size:1500..3000"
+  max_pages: 10
+
+  exclude_path_regex: '(?i)(example|template|sample|draft|dist|mock|placeholder|fixture|node_modules|vendor|\.bak$|\.orig$|\.md$)'
+
+scrape:
+  max_file_size: 500000
+
+vault:
+  live: binbox/loot/opencodezen_live.txt
+  dead: binbox/loot/opencodezen_dead.txt
+  no_credits: binbox/loot/opencodezen_nocredits.txt
+  url_cache: binbox/loot/.opencodezen_scraped_urls.txt
+
+concurrency:
+  search: 8
+  scrape: 16
+  verify: 6

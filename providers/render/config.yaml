@@ -1,0 +1,135 @@
+name: render
+display_name: Render
+
+patterns:
+  # rnd_ + 28 alphanumerics in every key observed; the range leaves room for
+  # older and newer lengths. The prefix is specific enough that no context
+  # gating is needed.
+  - regex: '\brnd_[A-Za-z0-9_-]{20,40}\b'
+
+context_keywords:
+  - render
+  - render_api_key
+  - RENDER_API_KEY
+  - api.render.com
+  - rnd_
+  - render.com
+  - render_service_id
+  - render.yaml
+  - RENDER_DEPLOY_HOOK
+  - render_deploy
+
+search:
+  anchors:
+    - '"RENDER_API_KEY"'
+    - '"render_api_key"'
+    - '"RENDER_KEY"'
+    - '"RENDER_TOKEN"'
+    - '"RENDER_API_TOKEN"'
+    - '"RENDER_SECRET"'
+    - '"api.render.com"'
+    - '"render.com/v1"'
+    - '"rnd_"'
+    - '"render" "api_key"'
+    - '"render" "Bearer"'
+    - '"render" "Authorization"'
+    - '"RENDER_SERVICE_ID"'
+    - '"render.yaml"'
+    - '"RENDER_DEPLOY_HOOK"'
+    - '"render_deploy"'
+  extensions:
+    - env
+    - py
+    - js
+    - ts
+    - jsx
+    - tsx
+    - json
+    - yaml
+    - yml
+    - txt
+    - cfg
+    - conf
+    - ini
+    - sh
+    - ps1
+    - rb
+    - go
+    - java
+    - php
+    - sql
+    - xml
+    - properties
+    - toml
+    - gradle
+    - csv
+    - mjs
+    - cjs
+    - rs
+    - dart
+    - kt
+    - swift
+    - cs
+  filenames:
+    - .env
+    - .env.local
+    - .env.production
+    - .env.development
+    - .env.test
+    - .env.staging
+    - secrets.env
+    - secrets.yaml
+    - secrets.json
+    - secrets.toml
+    - config.json
+    - config.py
+    - config.yaml
+    - config.yml
+    - credentials.json
+    - credentials.py
+    - docker-compose.yml
+    - settings.json
+    - settings.py
+    - application.properties
+    - keys.json
+    - keys.env
+  paths:
+    - config/
+    - secrets/
+    - credentials/
+    - .github/workflows/
+    - scripts/
+    - src/
+    - backend/
+    - deploy/
+  size_shards:
+    - "size:<150"
+    - "size:150..400"
+    - "size:400..800"
+    - "size:800..1500"
+    - "size:1500..3000"
+    - "size:3000..5000"
+  extra:
+    - '"rnd_" extension:env'
+    - '"rnd_" filename:.env'
+  max_pages: 10
+
+  # Required. GitHub's filename: is a substring match and NOT filters content
+  # only, so without this every .env.local.example and .env_sample comes back
+  # as a hit.
+  exclude_path_regex: '(?i)(example|template|sample|draft|dist|mock|placeholder|fixture|node_modules|vendor|\.bak$|\.orig$|\.md$)'
+
+scrape:
+  max_file_size: 500000
+
+vault:
+  live: binbox/loot/render_live.txt
+  dead: binbox/loot/render_dead.txt
+  no_credits: binbox/loot/render_nocredits.txt
+  url_cache: binbox/loot/.render_scraped_urls.txt
+
+concurrency:
+  search: 12
+  scrape: 24
+  # Render allows 400 requests per window, so keep verification modest.
+  verify: 6

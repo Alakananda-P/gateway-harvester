@@ -1,0 +1,90 @@
+name: anyapi
+display_name: AnyAPI
+
+patterns:
+  # sk- + 22 alnum. Short enough to collide with unrelated strings, so the file
+  # must actually mention AnyAPI for a match to count.
+  - regex: '\bsk-[A-Za-z0-9]{22}\b'
+    require_context: true
+
+context_keywords:
+  - anyapi
+  - anyapi.ai
+  - api.anyapi.ai
+  - ANYAPI_KEY
+  - ANYAPI_API_KEY
+  - anyapi_api_key
+
+search:
+  anchors:
+    - '"api.anyapi.ai"'
+    - '"ANYAPI_KEY"'
+    - '"ANYAPI_API_KEY"'
+    - '"anyapi_api_key"'
+    - '"anyapi.ai"'
+    - '"anyapi"'
+    - '"anyapi" "sk-"'
+  extensions:
+    - env
+    - py
+    - js
+    - ts
+    - jsx
+    - tsx
+    - json
+    - yaml
+    - yml
+    - txt
+    - toml
+    - sh
+    - mjs
+    - cjs
+    - go
+    - rb
+    - php
+    - java
+  filenames:
+    - .env
+    - .env.local
+    - .env.production
+    - .env.development
+    - .env.test
+    - secrets.env
+    - config.json
+    - config.py
+    - config.yaml
+    - config.yml
+    - keys.json
+    - keys.env
+    - settings.json
+    - credentials.json
+  paths:
+    - config/
+    - secrets/
+    - credentials/
+    - scripts/
+    - src/
+    - backend/
+  size_shards:
+    - "size:<150"
+    - "size:150..400"
+    - "size:400..800"
+    - "size:800..1500"
+    - "size:1500..3000"
+  max_pages: 10
+
+  exclude_path_regex: '(?i)(example|template|sample|draft|dist|mock|placeholder|fixture|node_modules|vendor|\.bak$|\.orig$|\.md$)'
+
+scrape:
+  max_file_size: 500000
+
+vault:
+  live: binbox/loot/anyapi_live.txt
+  dead: binbox/loot/anyapi_dead.txt
+  no_credits: binbox/loot/anyapi_nocredits.txt
+  url_cache: binbox/loot/.anyapi_scraped_urls.txt
+
+concurrency:
+  search: 8
+  scrape: 16
+  verify: 6

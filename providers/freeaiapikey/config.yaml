@@ -1,0 +1,96 @@
+name: freeaiapikey
+display_name: FreeAIapikey
+
+patterns:
+  # sk- + 43 chars of alnum/hyphen. The length is what separates this from the
+  # neighbours: AnyAPI is 22, OpenAI legacy is 48. The {42,44} bound plus \b
+  # means a 48-char OpenAI key cannot match, because the boundary fails at 44
+  # and backtracking to 43 or 42 fails too. RE2 has no lookahead, so the
+  # "no hyphen before a digit" refinement is dropped - it was not what kept
+  # the neighbouring formats apart.
+  - regex: '\bsk-[A-Za-z0-9-]{42,44}\b'
+
+context_keywords:
+  - freeaiapikey
+  - free_ai_api_key
+  - FREEAIAPIKEY
+  - FREE_AI_API_KEY
+  - api.freeaiapikey.com
+  - freeaiapikey_api_key
+
+search:
+  anchors:
+    - '"api.freeaiapikey.com"'
+    - '"FREEAIAPIKEY"'
+    - '"FREE_AI_API_KEY"'
+    - '"freeaiapikey"'
+    - '"freeaiapikey_api_key"'
+    - '"freeaiapikey.com"'
+    - '"FREEAIAPIKEY_API_KEY"'
+    - '"freeaiapikey" "sk-"'
+  extensions:
+    - env
+    - py
+    - js
+    - ts
+    - jsx
+    - tsx
+    - json
+    - yaml
+    - yml
+    - txt
+    - toml
+    - sh
+    - mjs
+    - cjs
+    - go
+    - rb
+    - php
+    - java
+  filenames:
+    - .env
+    - .env.local
+    - .env.production
+    - .env.development
+    - .env.test
+    - secrets.env
+    - config.json
+    - config.py
+    - config.yaml
+    - config.yml
+    - keys.json
+    - keys.env
+    - settings.json
+    - credentials.json
+  paths:
+    - config/
+    - secrets/
+    - credentials/
+    - scripts/
+    - src/
+    - backend/
+  size_shards:
+    - "size:<150"
+    - "size:150..400"
+    - "size:400..800"
+    - "size:800..1500"
+    - "size:1500..3000"
+  max_pages: 10
+
+  # Required. GitHub's filename: is a substring match and NOT filters content
+  # only, so without this every .env.local.example comes back as a hit.
+  exclude_path_regex: '(?i)(example|template|sample|draft|dist|mock|placeholder|fixture|node_modules|vendor|\.bak$|\.orig$|\.md$)'
+
+scrape:
+  max_file_size: 500000
+
+vault:
+  live: binbox/loot/freeaiapikey_live.txt
+  dead: binbox/loot/freeaiapikey_dead.txt
+  no_credits: binbox/loot/freeaiapikey_nocredits.txt
+  url_cache: binbox/loot/.freeaiapikey_scraped_urls.txt
+
+concurrency:
+  search: 8
+  scrape: 16
+  verify: 6

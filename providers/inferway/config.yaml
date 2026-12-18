@@ -1,0 +1,138 @@
+name: inferway
+display_name: Inferway
+
+patterns:
+  # inferway_live_ + a 60-character body in the key observed. The body mixes
+  # base62 with "_" and "-" separators (16 hex, 4, 6, 2, 12, 15 in that sample),
+  # so the range is loose: one real key is not enough to pin the length.
+  - regex: '\binferway_live_[A-Za-z0-9_-]{40,80}\b'
+
+context_keywords:
+  - inferway
+  - inferway_api_key
+  - INFERWAY_API_KEY
+  - api.inferway.ai
+  - inferway_live_
+  - inferway.ai
+  - inferway_model
+  - inferway_base_url
+
+search:
+  anchors:
+    - '"INFERWAY_API_KEY"'
+    - '"inferway_api_key"'
+    - '"INFERWAY_KEY"'
+    - '"INFERWAY_TOKEN"'
+    - '"INFERWAY_SECRET"'
+    - '"inferway_live_"'
+    - '"api.inferway.ai"'
+    - '"inferway.ai/v1"'
+    - '"inferway" "api_key"'
+    - '"inferway" "Bearer"'
+    - '"inferway" "Authorization"'
+    - '"inferway" "base_url"'
+    - '"inferway" "OPENAI_BASE_URL"'
+    - '"inferway" "OPENAI_API_KEY"'
+    - '"inferway" "api.inferway.ai"'
+    - '"qwen/qwen4-35b-a3b-uncensored"'
+    - '"inferway/qwen3.8-27b-uncensored"'
+    - '"inferway" "chat/completions"'
+    - '"inferway" "v1/messages"'
+    - '"inferway" "v1/mcp/sse"'
+    - '"providers_inferway"'
+    - '"inferway" "client_id"'
+  extensions:
+    - env
+    - py
+    - js
+    - ts
+    - jsx
+    - tsx
+    - json
+    - yaml
+    - yml
+    - txt
+    - cfg
+    - conf
+    - ini
+    - sh
+    - ps1
+    - rb
+    - go
+    - java
+    - php
+    - sql
+    - xml
+    - properties
+    - toml
+    - gradle
+    - csv
+    - mjs
+    - cjs
+    - rs
+    - dart
+    - kt
+    - swift
+    - cs
+  filenames:
+    - .env
+    - .env.local
+    - .env.production
+    - .env.development
+    - .env.test
+    - .env.staging
+    - secrets.env
+    - secrets.yaml
+    - secrets.json
+    - secrets.toml
+    - config.json
+    - config.py
+    - config.yaml
+    - config.yml
+    - credentials.json
+    - credentials.py
+    - docker-compose.yml
+    - settings.json
+    - settings.py
+    - application.properties
+    - keys.json
+    - keys.env
+  paths:
+    - config/
+    - secrets/
+    - credentials/
+    - .github/workflows/
+    - scripts/
+    - src/
+    - backend/
+    - deploy/
+  size_shards:
+    - "size:<150"
+    - "size:150..400"
+    - "size:400..800"
+    - "size:800..1500"
+    - "size:1500..3000"
+    - "size:3000..5000"
+  extra:
+    - '"inferway_live_" extension:env'
+    - '"inferway_live_" filename:.env'
+  max_pages: 10
+
+  # Required. GitHub's filename: is a substring match and NOT filters content
+  # only, so without this every .env.local.example and .env_sample comes back
+  # as a hit.
+  exclude_path_regex: '(?i)(example|template|sample|draft|dist|mock|placeholder|fixture|node_modules|vendor|\.bak$|\.orig$|\.md$)'
+
+scrape:
+  max_file_size: 500000
+
+vault:
+  live: binbox/loot/inferway_live.txt
+  dead: binbox/loot/inferway_dead.txt
+  no_credits: binbox/loot/inferway_nocredits.txt
+  url_cache: binbox/loot/.inferway_scraped_urls.txt
+
+concurrency:
+  search: 12
+  scrape: 24
+  verify: 8

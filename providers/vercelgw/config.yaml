@@ -1,0 +1,91 @@
+name: vercelgw
+display_name: Vercel AI Gateway
+
+patterns:
+  # vck_ + 56 alnum
+  - regex: '\bvck_[A-Za-z0-9]{56}\b'
+
+context_keywords:
+  - ai-gateway.vercel.sh
+  - AI_GATEWAY_API_KEY
+  - ai_gateway_api_key
+  - vercel
+  - ai-gateway
+  - vck_
+
+search:
+  anchors:
+    - '"ai-gateway.vercel.sh"'
+    - '"AI_GATEWAY_API_KEY"'
+    - '"ai_gateway_api_key"'
+    - '"vck_"'
+    - '"ai-gateway" "vercel"'
+    - '"vercel" "AI_GATEWAY"'
+    - '"@ai-sdk/gateway"'
+    - '"createGateway"'
+  extensions:
+    - env
+    - py
+    - js
+    - ts
+    - jsx
+    - tsx
+    - json
+    - yaml
+    - yml
+    - txt
+    - toml
+    - sh
+    - mjs
+    - cjs
+    - go
+    - rb
+    - php
+    - java
+  filenames:
+    - .env
+    - .env.local
+    - .env.production
+    - .env.development
+    - .env.test
+    - secrets.env
+    - config.json
+    - config.py
+    - config.yaml
+    - config.yml
+    - keys.json
+    - keys.env
+    - settings.json
+    - credentials.json
+    - vercel.json
+  paths:
+    - config/
+    - secrets/
+    - credentials/
+    - scripts/
+    - src/
+    - backend/
+    - .github/workflows/
+  size_shards:
+    - "size:<150"
+    - "size:150..400"
+    - "size:400..800"
+    - "size:800..1500"
+    - "size:1500..3000"
+  max_pages: 10
+
+  exclude_path_regex: '(?i)(example|template|sample|draft|dist|mock|placeholder|fixture|node_modules|vendor|\.bak$|\.orig$|\.md$)'
+
+scrape:
+  max_file_size: 500000
+
+vault:
+  live: binbox/loot/vercelgw_live.txt
+  dead: binbox/loot/vercelgw_dead.txt
+  no_credits: binbox/loot/vercelgw_nocredits.txt
+  url_cache: binbox/loot/.vercelgw_scraped_urls.txt
+
+concurrency:
+  search: 8
+  scrape: 16
+  verify: 6
