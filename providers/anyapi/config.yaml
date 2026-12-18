@@ -24,6 +24,12 @@ search:
     - '"anyapi.ai"'
     - '"anyapi"'
     - '"anyapi" "sk-"'
+    - '"AnyAPI"'
+    - '"anyapi.dev"'
+    - '"ANYAPI_BASE_URL"'
+    - '"anyapi.ai/v1"'
+    - '"anyapi" "apiKey"'
+    - '"ANYAPI_TOKEN"'
   extensions:
     - env
     - py
@@ -43,13 +49,38 @@ search:
     - rb
     - php
     - java
+    - md
+    - mdx
+    - html
+    - vue
+    - svelte
+    - swift
+    - kt
+    - rs
+    - dart
+    - cs
+    - sql
+    - xml
+    - ini
+    - cfg
+    - conf
+    - properties
+    - gradle
+    - dockerfile
+    - tf
+    - ipynb
   filenames:
     - .env
     - .env.local
     - .env.production
     - .env.development
     - .env.test
+    - .env.staging
+    - .env.example
     - secrets.env
+    - secrets.yaml
+    - secrets.json
+    - secrets.toml
     - config.json
     - config.py
     - config.yaml
@@ -57,7 +88,18 @@ search:
     - keys.json
     - keys.env
     - settings.json
+    - settings.py
     - credentials.json
+    - credentials.py
+    - application.properties
+    - docker-compose.yml
+    - vercel.json
+    - netlify.toml
+    - fly.toml
+    - railway.json
+    - app.json
+    - .gitlab-ci.yml
+    - .env.local.example
   paths:
     - config/
     - secrets/
@@ -65,15 +107,32 @@ search:
     - scripts/
     - src/
     - backend/
+    - frontend/
+    - app/
+    - lib/
+    - api/
+    - server/
+    - deploy/
+    - infra/
+    - .github/workflows/
+    - packages/
   size_shards:
-    - "size:<150"
-    - "size:150..400"
-    - "size:400..800"
-    - "size:800..1500"
-    - "size:1500..3000"
-  max_pages: 10
+    - "size:<100"
+    - "size:100..250"
+    - "size:250..500"
+    - "size:500..1000"
+    - "size:1000..2000"
+    - "size:2000..4000"
+    - "size:4000..8000"
+    - "size:>8000"
+  max_pages: 20
 
-  exclude_path_regex: '(?i)(example|template|sample|draft|dist|mock|placeholder|fixture|node_modules|vendor|\.bak$|\.orig$|\.md$)'
+  # Required. GitHub's filename: is a substring match and NOT filters content
+  # only, so without this every .env.local.example and .env_sample comes back
+  # as a hit. The .md$ exclusion was dropped so documentation stays in scope -
+  # real keys do get committed into README files - and example/template/sample
+  # carry the noise instead.
+  exclude_path_regex: '(?i)(example|template|sample|draft|dist|mock|placeholder|fixture|node_modules|vendor|\.bak$|\.orig$)'
 
 scrape:
   max_file_size: 500000
