@@ -170,3 +170,32 @@ func (v *Vault) Counts() (live, dead, noCred, urls int) {
 func (v *Vault) Paths() (live, dead, noCred, urls string) {
 	return v.live, v.dead, v.noCredits, v.urlCache
 }
+
+// RecentLive returns the last n lines of the live file, newest first. It reads
+// the file rather than the in-memory set because the set holds keys only and
+// the file holds the "key | model" lines the bot wants to show.
+func (v *Vault) RecentLive(n int) []string {
+	f, err := os.Open(v.live)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+
+	var lines []string
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 8*1024*1024)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "[") {
+			continue
+		}
+		lines = append(lines, line)
+	}
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	for i, j := 0, len(lines)-1; i < j; i, j = i+1, j-1 {
+		lines[i], lines[j] = lines[j], lines[i]
+	}
+	return lines
+}

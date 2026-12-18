@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -159,23 +160,27 @@ type TokenSink interface {
 	TokenStats() string
 }
 
-// StatusFunc renders the reply for /status.
-type StatusFunc func() string
-
 // Bot polls the chat and routes messages.
 type Bot struct {
-	c      *Client
-	sink   TokenSink
-	status StatusFunc
-	gh     *http.Client
+	c    *Client
+	sink TokenSink
+	// cmds maps a bare command name (no slash) to its reply. Keeping these in
+	// a map rather than a switch means a new command is one entry in main.go.
+	cmds map[string]func() string
+	gh   *http.Client
 }
 
-func NewBot(c *Client, sink TokenSink, status StatusFunc) *Bot {
+// NewBot wires the bot. cmds is consulted for anything that is not a pasted
+// token; /start and /help are built in.
+func NewBot(c *Client, sink TokenSink, cmds map[string]func() string) *Bot {
+	if cmds == nil {
+		cmds = map[string]func() string{}
+	}
 	return &Bot{
-		c:      c,
-		sink:   sink,
-		status: status,
-		gh:     &http.Client{Timeout: 20 * time.Second},
+		c:    c,
+		sink: sink,
+		cmds: cmds,
+		gh:   &http.Client{Timeout: 20 * time.Second},
 	}
 }
 
@@ -241,19 +246,37 @@ func (b *Bot) handle(ctx context.Context, u Update) {
 		return
 	}
 
-	switch {
-	case strings.HasPrefix(text, "/status"):
-		if b.status != nil {
-			b.c.sendTo(ctx, chat, b.status())
-		}
-	case strings.HasPrefix(text, "/tokens"):
-		b.c.sendTo(ctx, chat, b.sink.TokenStats())
-	case strings.HasPrefix(text, "/start"), strings.HasPrefix(text, "/help"):
-		b.c.sendTo(ctx, chat, "harvester\n\n"+
-			"paste a GitHub token to add it to the pool\n"+
-			"/status  vault counts\n"+
-			"/tokens  pool health")
+	if !strings.HasPrefix(text, "/") {
+		return
 	}
+	// In a group Telegram appends the bot name: "/status@scrapy_rapy_bot".
+	// Strip it, and any trailing argument, to get the bare command.
+	name := strings.TrimPrefix(text, "/")
+	if i := strings.IndexAny(name, " @"); i >= 0 {
+		name = name[:i]
+	}
+	name = strings.ToLower(name)
+
+	if name == "start" || name == "help" {
+		b.c.sendTo(ctx, chat, b.help())
+		return
+	}
+	if fn, ok := b.cmds[name]; ok {
+		b.c.sendTo(ctx, chat, fn())
+		return
+	}
+	b.c.sendTo(ctx, chat, "unknown command /"+name+"\n\n"+b.help())
+}
+
+func (b *Bot) help() string {
+	names := make([]string, 0, len(b.cmds))
+	for n := range b.cmds {
+		names = append(names, "/"+n)
+	}
+	sort.Strings(names)
+	return "harvester\n\n" +
+		"paste a GitHub token to add it to the pool\n\n" +
+		strings.Join(names, "\n") + "\n/help"
 }
 
 // validate confirms the token against GitHub before it enters the pool, so a

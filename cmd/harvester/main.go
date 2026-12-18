@@ -18,6 +18,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -190,6 +191,7 @@ func runAll(ctx context.Context, root, envPath string, interval time.Duration,
 
 	tg := telegram.New(os.Getenv("TELEGRAM_BOT_TOKEN"), os.Getenv("TELEGRAM_CHAT_ID"))
 	sink := &tokenSink{pool: pool, file: envPath}
+	state := &cycleState{started: time.Now()}
 
 	pipes, err := buildPipelines(root, pool, tg, maxQueries, quiet, only)
 	if err != nil {
@@ -201,7 +203,7 @@ func runAll(ctx context.Context, root, envPath string, interval time.Duration,
 
 	if tg.Enabled() {
 		go func() {
-			bot := telegram.NewBot(tg, sink, func() string { return allStatus(pipes, pool) })
+			bot := telegram.NewBot(tg, sink, botCommands(pipes, sink, state))
 			if err := bot.Run(ctx); err != nil {
 				fmt.Printf("[telegram] bot stopped: %v\n", err)
 			}
@@ -224,12 +226,16 @@ func runAll(ctx context.Context, root, envPath string, interval time.Duration,
 			if ctx.Err() != nil {
 				return nil
 			}
+			state.begin(n+1, p.name)
 			fmt.Printf("\n=== cycle %d :: %s ===\n", n+1, p.name)
 			if err := p.pipe.Cycle(ctx); err != nil {
 				fmt.Printf("[%s] cycle error: %v\n", p.name, err)
+				state.fail(p.name, err)
 				continue
 			}
-			fmt.Println(p.pipe.Ledger().Report())
+			report := p.pipe.Ledger().Report()
+			fmt.Println(report)
+			state.finish(p.name, report)
 			live, dead, noCred, urls := p.vault.Counts()
 			fmt.Printf("[%s vault] live %d | dead %d | no-credits %d | urls %d\n",
 				p.name, live, dead, noCred, urls)
@@ -244,6 +250,122 @@ func runAll(ctx context.Context, root, envPath string, interval time.Duration,
 			return nil
 		case <-time.After(interval):
 		}
+	}
+}
+
+// cycleState is what the bot reports about the run in progress. The pipeline
+// itself keeps no history, so this is the only place a /stats reply can come
+// from.
+type cycleState struct {
+	mu       sync.Mutex
+	started  time.Time
+	round    int
+	provider string
+	report   string
+	lastErr  string
+}
+
+func (s *cycleState) begin(round int, provider string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.round = round
+	s.provider = provider
+	s.report = ""
+	s.lastErr = ""
+}
+
+func (s *cycleState) finish(provider, report string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.provider = provider
+	s.report = report
+}
+
+func (s *cycleState) fail(provider string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.provider = provider
+	s.lastErr = err.Error()
+}
+
+func (s *cycleState) snapshot() (round int, provider, report, lastErr string, up time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.round, s.provider, s.report, s.lastErr, time.Since(s.started)
+}
+
+// botCommands builds the reply table. Every closure reads live state, so the
+// answers stay current without the bot holding any state of its own.
+func botCommands(pipes []namedPipeline, sink *tokenSink,
+	state *cycleState) map[string]func() string {
+
+	return map[string]func() string{
+		"status": func() string {
+			round, provider, _, lastErr, up := state.snapshot()
+			var b strings.Builder
+			fmt.Fprintf(&b, "harvester  up %s\nround %d  now: %s\n", up.Round(time.Second), round, provider)
+			if lastErr != "" {
+				fmt.Fprintf(&b, "last error: %s\n", lastErr)
+			}
+			var tl, td, tn, tu int
+			b.WriteString("\n")
+			for _, p := range pipes {
+				live, dead, noCred, urls := p.vault.Counts()
+				tl, td, tn, tu = tl+live, td+dead, tn+noCred, tu+urls
+				fmt.Fprintf(&b, "%-13s live %d | dead %d | nocred %d | urls %d\n",
+					p.name, live, dead, noCred, urls)
+			}
+			fmt.Fprintf(&b, "\ntotal  live %d | dead %d | nocred %d | urls %d", tl, td, tn, tu)
+			return b.String()
+		},
+
+		"live": func() string {
+			var b strings.Builder
+			total := 0
+			for _, p := range pipes {
+				lines := p.vault.RecentLive(5)
+				if len(lines) == 0 {
+					continue
+				}
+				live, _, _, _ := p.vault.Counts()
+				total += live
+				fmt.Fprintf(&b, "\n%s (%d)\n", p.name, live)
+				for _, l := range lines {
+					fmt.Fprintf(&b, "  %s\n", l)
+				}
+			}
+			if b.Len() == 0 {
+				return "no live keys yet"
+			}
+			return fmt.Sprintf("live keys: %d\n%s", total, b.String())
+		},
+
+		"stats": func() string {
+			round, provider, report, lastErr, _ := state.snapshot()
+			if report == "" && lastErr == "" {
+				return fmt.Sprintf("round %d: %s still running, no funnel yet", round, provider)
+			}
+			head := fmt.Sprintf("round %d :: %s\n", round, provider)
+			if lastErr != "" {
+				return head + "error: " + lastErr
+			}
+			return head + report
+		},
+
+		"providers": func() string {
+			names := make([]string, 0, len(pipes))
+			for _, p := range pipes {
+				names = append(names, p.name)
+			}
+			return fmt.Sprintf("%d providers\n%s", len(pipes), strings.Join(names, "\n"))
+		},
+
+		"tokens": sink.TokenStats,
+
+		"uptime": func() string {
+			_, provider, _, _, up := state.snapshot()
+			return fmt.Sprintf("up %s\ncurrent: %s", up.Round(time.Second), provider)
+		},
 	}
 }
 
@@ -325,19 +447,6 @@ func liveNotifier(tg *telegram.Client, display string) func(string, string, stri
 			fmt.Printf("[telegram] send failed: %v\n", err)
 		}
 	}
-}
-
-func allStatus(pipes []namedPipeline, pool *tokens.Pool) string {
-	var b strings.Builder
-	b.WriteString("harvester status\n")
-	for _, p := range pipes {
-		live, dead, noCred, urls := p.vault.Counts()
-		fmt.Fprintf(&b, "\n%s\n  live %d | dead %d | no-credits %d | urls %d",
-			p.name, live, dead, noCred, urls)
-	}
-	alive, dead := pool.Stats()
-	fmt.Fprintf(&b, "\n\ntokens alive %d | dead %d", alive, dead)
-	return b.String()
 }
 
 // tokenSink lets the Telegram bot grow the pool. New tokens are also appended
