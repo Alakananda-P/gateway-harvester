@@ -17,6 +17,8 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -83,6 +85,8 @@ func run() error {
 	if envPath == "" {
 		envPath = filepath.Join(*root, "git_core", "git.env")
 	}
+
+	seed(*root)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -367,6 +371,108 @@ func botCommands(pipes []namedPipeline, sink *tokenSink,
 			return fmt.Sprintf("up %s\ncurrent: %s", up.Round(time.Second), provider)
 		},
 	}
+}
+
+// seedDir is where Render mounts the secret files that carry a vault.
+const seedDir = "/etc/secrets"
+
+// seedPrefix is prepended to every secret file name. Render rejects a name that
+// starts with a digit, and two vault files do (11lab_dead.txt, 11lab-paid.txt).
+const seedPrefix = "seed_"
+
+type seedPart struct {
+	path string
+	n    int
+}
+
+// seed restores vault files uploaded as Render secret files.
+//
+// Render mounts them at /etc/secrets/<name>, caps each at 1 MB and forbids a
+// slash or a leading digit in the name. So a file is uploaded as
+// "seed_<name>" and, when it is over the cap, split into "seed_<name>.1",
+// "seed_<name>.2", ... which are concatenated here in numeric order. The result
+// is merged into binbox/loot/<name>: the vault is append-only, so a line already
+// on disk is never written twice and a key the running instance found is never
+// lost.
+func seed(root string) {
+	ents, err := os.ReadDir(seedDir)
+	if err != nil {
+		return
+	}
+	fmt.Printf("[seed] %d files in %s\n", len(ents), seedDir)
+
+	parts := map[string][]seedPart{}
+	for _, e := range ents {
+		if e.IsDir() || !strings.HasPrefix(e.Name(), seedPrefix) {
+			continue
+		}
+		name, n := strings.TrimPrefix(e.Name(), seedPrefix), 0
+		if i := strings.LastIndex(name, "."); i > 0 {
+			if v, err := strconv.Atoi(name[i+1:]); err == nil {
+				name, n = name[:i], v
+			}
+		}
+		parts[name] = append(parts[name], seedPart{filepath.Join(seedDir, e.Name()), n})
+	}
+
+	for name, ps := range parts {
+		sort.Slice(ps, func(i, j int) bool { return ps[i].n < ps[j].n })
+		var b strings.Builder
+		for _, p := range ps {
+			raw, err := os.ReadFile(p.path)
+			if err != nil {
+				fmt.Printf("[seed] %s: %v\n", name, err)
+				continue
+			}
+			b.Write(raw)
+		}
+		if b.Len() == 0 {
+			continue
+		}
+		added := mergeVaultFile(filepath.Join(root, "binbox", "loot", name), b.String())
+		fmt.Printf("[seed] %s: %d new lines\n", name, added)
+	}
+}
+
+// mergeVaultFile appends the lines of body that the file does not already hold.
+func mergeVaultFile(path, body string) int {
+	seen := map[string]bool{}
+	if raw, err := os.ReadFile(path); err == nil {
+		for _, l := range strings.Split(string(raw), "\n") {
+			if l = strings.TrimSpace(l); l != "" {
+				seen[l] = true
+			}
+		}
+	}
+
+	var out []string
+	for _, l := range strings.Split(body, "\n") {
+		l = strings.TrimSpace(l)
+		if l == "" || seen[l] {
+			continue
+		}
+		seen[l] = true
+		out = append(out, l)
+	}
+	if len(out) == 0 {
+		return 0
+	}
+
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		fmt.Printf("[seed] %s: %v\n", path, err)
+		return 0
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		fmt.Printf("[seed] %s: %v\n", path, err)
+		return 0
+	}
+	defer f.Close()
+	if _, err := f.WriteString(strings.Join(out, "\n") + "\n"); err != nil {
+		fmt.Printf("[seed] %s: %v\n", path, err)
+		return 0
+	}
+	return len(out)
 }
 
 type namedPipeline struct {
