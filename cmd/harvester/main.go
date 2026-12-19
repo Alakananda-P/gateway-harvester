@@ -201,6 +201,8 @@ func runAll(ctx context.Context, root, envPath string, interval time.Duration,
 		return fmt.Errorf("no providers loaded")
 	}
 
+	dumpLive(pipes)
+
 	if tg.Enabled() {
 		go func() {
 			bot := telegram.NewBot(tg, sink, botCommands(pipes, sink, state))
@@ -366,6 +368,17 @@ func botCommands(pipes []namedPipeline, sink *tokenSink,
 			_, provider, _, _, up := state.snapshot()
 			return fmt.Sprintf("up %s\ncurrent: %s", up.Round(time.Second), provider)
 		},
+	}
+}
+
+// dumpLive prints every stored live key, one per line, tagged with its
+// provider. Everywhere else keys are masked, so this is the only way to
+// recover the full vault from the platform logs.
+func dumpLive(pipes []namedPipeline) {
+	for _, p := range pipes {
+		for _, l := range p.vault.RecentLive(1 << 30) {
+			fmt.Printf("[dump] %s %s\n", p.name, l)
+		}
 	}
 }
 
